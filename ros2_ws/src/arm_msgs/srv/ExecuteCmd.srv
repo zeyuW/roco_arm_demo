@@ -1,0 +1,7 @@
+# Request
+string cmd       # 指令名称 (如: "move_j", "set_io")
+string params    # JSON 格式的参数字符串
+---
+# Response
+bool success     # 执行是否成功
+string message   # 返回消息或错误描述
