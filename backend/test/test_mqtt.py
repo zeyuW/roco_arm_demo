@@ -8,14 +8,14 @@ import time
 
 BROKER = 'localhost'
 PORT = 1883
-CMD_TOPIC = 'roco_arm/arm_01/cmd/enable'
-RESP_TOPIC = 'roco_arm/arm_01/rpc/enable'
+REQUEST_TOPIC = 'roco_arm/arm_01/cmd/enable'
+RESPONSE_TOPIC = 'roco_arm/arm_01/rpc/enable'
 
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
         print("✓ MQTT broker 连接成功！")
-        print(f"✓ 正在订阅响应主题: {RESP_TOPIC}")
-        client.subscribe(RESP_TOPIC)
+        print(f"✓ 正在订阅响应主题: {RESPONSE_TOPIC}")
+        client.subscribe(RESPONSE_TOPIC)
     else:
         print(f"✗ MQTT broker 连接失败，错误代码: {rc}")
         print("  请确保 MQTT broker 正在运行:")
@@ -54,7 +54,7 @@ def main():
         time.sleep(1)
         
         # 发送测试消息
-        print(f"\n发送测试消息到主题: {CMD_TOPIC}")
+        print(f"\n发送测试消息到主题: {REQUEST_TOPIC}")
         test_message = {
             "jsonrpc": "2.0",
             "id": 1,
@@ -65,7 +65,7 @@ def main():
         }
         
         print(f"消息内容: {json.dumps(test_message, indent=2, ensure_ascii=False)}")
-        client.publish(CMD_TOPIC, json.dumps(test_message))
+        client.publish(REQUEST_TOPIC, json.dumps(test_message))
         print("消息已发送，等待响应...")
         print("(按 Ctrl+C 退出)\n")
         

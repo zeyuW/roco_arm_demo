@@ -1,8 +1,8 @@
 import json
 import paho.mqtt.client as mqtt
 
-CMD_TOPIC = "roco_arm/rpc/request"
-RESP_TOPIC = "roco_arm/rpc/response"
+REQUEST_TOPIC = "roco_arm/rpc/request"
+RESPONSE_TOPIC = "roco_arm/rpc/response"
 
 
 class MqttBridge:
@@ -16,7 +16,7 @@ class MqttBridge:
 
     def on_connect(self, client, userdata, flags, rc):
         print("MQTT connected" if rc == 0 else f"MQTT error: {rc}")
-        client.subscribe(CMD_TOPIC)
+        client.subscribe(REQUEST_TOPIC)
 
     def on_message(self, client, userdata, msg):
         payload = None
@@ -47,7 +47,7 @@ class MqttBridge:
                 "error": {"code": 1000, "message": str(e)}
             }
 
-        client.publish(RESP_TOPIC, json.dumps(response))
+        client.publish(RESPONSE_TOPIC, json.dumps(response))
 
     def spin(self):
         self.client.loop_forever()

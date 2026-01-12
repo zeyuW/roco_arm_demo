@@ -1,3 +1,4 @@
+# backend/main.py
 from mqtt_bridge.mqtt_client import MqttBridge
 from command_dispatcher.dispatcher import CommandDispatcher
 from command_dispatcher.handlers import auto_register_handlers

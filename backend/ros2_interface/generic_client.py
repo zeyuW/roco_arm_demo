@@ -44,7 +44,7 @@ class GenericServiceClient(Node):
         try:
             if self.is_execute_cmd_type:
                 # 万能指令封装逻辑
-                req.cmd = mapping.get("_cmd_name", "unknown")
+                req.cmd = mapping.get("cmd", "unknown")
                 # 将 params 整个打包成字符串
                 req.params = json.dumps(params)
             else:
