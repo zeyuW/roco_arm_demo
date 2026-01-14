@@ -23,6 +23,7 @@ share/python-wheels/
 MANIFEST
 
 # ========== Virtual Environments ==========
+Miniconda3-latest-Linux-x86_64.sh
 venv/
 env/
 ENV/
@@ -155,6 +156,7 @@ secrets.yaml
 # 前端包锁文件（如果需要可保留，但通常不提交）
 # package-lock.json  # 如果你使用npm，可能需要这个
 # yarn.lock         # 如果你使用yarn，可能需要这个
+z_ref-HansRobott/
 
 # 开发环境特定文件
 *.local

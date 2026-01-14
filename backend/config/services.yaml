@@ -1,19 +1,22 @@
-# backend/config/services.yaml
-
-# 机械臂使能
+# 1. 机械臂使能
 arm_enable:
-  srv_type: "arm_msgs/srv/ExecuteCmd"
-  srv_name: "execute_arm_cmd"
-  mapping: { "cmd": "arm_enable" }
+  srv_name: "set_enable"
+  srv_type: "arm_msgs/srv/SetEnable"
+  # 配置默认参数 (当 MQTT 没传参时使用)
+  defaults:
+    enable: true
 
-# 机械臂去使能
+# 2. 机械臂去使能
 arm_disable:
-  srv_type: "arm_msgs/srv/ExecuteCmd"
-  srv_name: "execute_arm_cmd"
-  mapping: { "cmd": "arm_disable" }
+  srv_name: "set_enable"
+  srv_type: "arm_msgs/srv/SetEnable"
+  defaults:
+    enable: false
 
-# 机械臂移动
+# 3. 关节移动
 move_joint:
-  srv_type: "arm_msgs/srv/ExecuteCmd"
-  srv_name: "execute_arm_cmd"
-  mapping:{"cmd":"move_joint"}
+  srv_name: "move_joint"
+  srv_type: "arm_msgs/srv/MoveJoint"
+  defaults:
+    speed: 20.0  # 如果前端没传速度，默认用 20
+  # 这里不需要 mapping 了，因为 generic_client 会自动把 MQTT 的 joints 映射到 ROS 的 joints

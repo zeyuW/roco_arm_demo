@@ -57,3 +57,15 @@ pub {{request_topic}}
         "acc": 10
     }
 }
+
+
+# 模拟前端
+mosquitto_pub -t "roco_arm/rpc/request" -m '{
+  "jsonrpc": "2.0",
+  "method": "move_joint",
+  "params": {
+      "joints": [0.1, 0.2, 0.3, 0.0, 0.0, 0.0],
+      "speed": 50.0
+  },
+  "id": "test_py_node"
+}'

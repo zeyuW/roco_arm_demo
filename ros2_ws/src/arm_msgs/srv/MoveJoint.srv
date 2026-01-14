@@ -1,0 +1,5 @@
+float64[6] joints  # 强类型数组，不再是 JSON 字符串
+float64 speed      # 速度
+---
+bool success
+string message

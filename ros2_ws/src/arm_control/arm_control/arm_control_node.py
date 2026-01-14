@@ -4,6 +4,7 @@ from rclpy.node import Node
 from arm_msgs.srv import ExecuteCmd
 import json
 
+
 class ArmControlNode(Node):
     def __init__(self):
         super().__init__('arm_control_node')
@@ -16,11 +17,11 @@ class ArmControlNode(Node):
             "arm_enable":  self.arm_enable,
             "arm_disable": self.arm_disable,
             # 以后新增功能示例:
-            # "arm_move_joint": self.arm_move_joint,
+            "arm_move_joint": self.arm_move_joint,
             # "arm_get_status": self.arm_get_status,
         }
         
-        self.get_logger().info("Arm Control Node started.")
+        self.get_logger().info("Arm Control Node started")
 
     def handle_execute_cmd(self, request, response):
         """核心分发逻辑"""
@@ -60,9 +61,14 @@ class ArmControlNode(Node):
         return response
 
     # --- 以后新增功能只需按此格式添加 ---
-    # def arm_move_joint(self, params, response):
-    #     pass
+    def arm_move_joint(self, params, response):
+        """执行机械臂关节移动"""
+        self.get_logger().info("Hardware Request: Move Joint")
+        response.success = True
+        response.message = "Move Arm Joint "
+        return response
 
+    
 def main():
     rclpy.init()
     node = ArmControlNode()

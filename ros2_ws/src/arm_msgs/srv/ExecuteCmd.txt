@@ -1,5 +1,5 @@
 # Request
-string cmd       # 指令名称 (如: "move_j", "set_io")
+string cmd       # 指令名称 
 string params    # JSON 格式的参数字符串
 ---
 # Response

@@ -11,3 +11,9 @@ arm_disable:
   srv_type: "arm_msgs/srv/ExecuteCmd"
   srv_name: "execute_arm_cmd"
   mapping: { "cmd": "arm_disable" }
+
+# 机械臂移动
+move_joint:
+  srv_type: "arm_msgs/srv/ExecuteCmd"
+  srv_name: "execute_arm_cmd"
+  mapping: {"cmd":"arm_move_joint"}
