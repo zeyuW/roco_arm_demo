@@ -1,164 +1,90 @@
-# ========== Python/PyCache ==========
+############################
+# 通用
+############################
+*.log
+*.tmp
+*.swp
+*.bak
+.DS_Store
+Thumbs.db
+
+############################
+# Python
+############################
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
+*.pyo
 *.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-
-# ========== Virtual Environments ==========
-Miniconda3-latest-Linux-x86_64.sh
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+.venv/
 venv/
-env/
-ENV/
-env.bak/
-venv.bak/
+.env
 
-# ========== ROS2 ==========
-# ROS2工作空间编译文件
-ros2_ws/build/
-ros2_ws/install/
-ros2_ws/log/
-*.pyc
+############################
+# ROS2 / colcon
+############################
+build/
+install/
+log/
+.colcon*
+.COLCON_IGNORE
 
-# ROS2 colcon build artifacts
-**/CMakeCache.txt
-**/CMakeFiles/
-**/cmake_install.cmake
-**/Makefile
-**/CTestTestfile.cmake
-**/install_manifest.txt
-**/_setup_util.py
-**/package.xml.bak
-
-# ========== Node.js/JavaScript ==========
-# 依赖目录
+############################
+# Node / Frontend (Vue + Vite)
+############################
 frontend/node_modules/
-node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.cache/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# 构建输出
-frontend/dist/
-frontend/.vite/
+############################
+# Frontend 构建临时文件
+############################
 *.tsbuildinfo
+frontend/dist/
 
-# 环境变量
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# ========== IDE/Editor ==========
-# VS Code
+############################
+# 编辑器 / IDE
+############################
 .vscode/
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.idea/
 *.code-workspace
 
-# PyCharm
-.idea/
-*.iws
-*.iml
-*.ipr
+############################
+# CMake / 编译中间产物
+############################
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
+Testing/
 
-# ========== Vim/Editor ==========
-# Vim交换文件
-[._]*.s[a-w][a-z]
-[._]*.sw[a-p]
-[._]s[a-rt-v][a-z]
-[._]ss[a-gi-z]
-[._]sw[a-p]
-[._]*.un~
-*.swp
-*.swo
-*~
+############################
+# ROS2 build 里的包缓存（防止误提交）
+############################
+# build/**/CMakeFiles/
+# build/**/CMakeCache.txt
+# build/**/CTestTestfile.cmake
+# build/**/Makefile
 
-# ========== System Files ==========
-# macOS
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
+build/
+log/
+############################
+# 你这个项目中特有的
+############################
+backend/**/__pycache__/
+backend/**/.pytest_cache/
+frontend/node_modules/
+Miniconda3-latest-Linux-x86_64.sh
+z_ref-HansRobot/
 
-# Windows
-Thumbs.db
-Desktop.ini
-
-# Linux
-*~
-
-# ========== Python 测试覆盖率 ==========
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-
-# ========== 日志文件 ==========
-*.log
-logs/
-backend/*.log
-ros2_ws/**/*.log
-
-# ========== 临时文件 ==========
-*.tmp
-*.temp
-tmp/
-temp/
-
-# ========== 特定项目文件 ==========
-# 开发脚本
-backend/dev.sh
-start_system.sh
-
-# 未命名文件
-backend/ros2_interface/Untitled
-
-# ========== 配置/密钥文件 ==========
-# 不要提交密钥和敏感配置
-*.key
-*.pem
-*.crt
-*.secret
-config/private.yaml
-secrets.yaml
-
-# ========== 其他 ==========
-# 前端包锁文件（如果需要可保留，但通常不提交）
-# package-lock.json  # 如果你使用npm，可能需要这个
-# yarn.lock         # 如果你使用yarn，可能需要这个
-z_ref-HansRobott/
-
-# 开发环境特定文件
-*.local
-*.dev
-*.test
