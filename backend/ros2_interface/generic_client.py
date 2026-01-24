@@ -8,7 +8,9 @@ class GenericServiceClient(Node):
         safe_name = f"client_{srv_name.replace('/', '_')}"
         super().__init__(safe_name)
         
-        self.srv_name = srv_name
+        self.declare_parameter('topic_prefix', '')
+        topic_prefix = self.get_parameter('topic_prefix').get_parameter_value().string_value
+        self.srv_name = self._join_name(topic_prefix, srv_name)
         
         # 动态加载服务类型
         try:
@@ -24,15 +26,28 @@ class GenericServiceClient(Node):
             self.get_logger().error(f"无法加载服务类型 {srv_type_str}: {e}")
             raise
 
-        self.cli = self.create_client(self.srv_class, srv_name)
+        self.cli = self.create_client(self.srv_class, self.srv_name)
+
+    @staticmethod
+    def _join_name(prefix: str, name: str) -> str:
+        if not name:
+            return name
+        if name.startswith('/'):
+            return name
+        if not prefix:
+            return name
+        p = prefix if prefix.startswith('/') else f'/{prefix}'
+        p = p.rstrip('/')
+        n = name.lstrip('/')
+        return f'{p}/{n}'
 
     def call(self, mqtt_params: dict, config_info: dict = None, timeout_sec=5.0):
         """
         智能调用：自动匹配 MQTT 参数到 ROS 请求字段
         """
         # 1. 检查服务在线
-        if not self.cli.wait_for_service(timeout_sec=1.0):
-            print(f"[ROS] 服务未就绪: {self.srv_name}")
+        if not self.cli.wait_for_service(timeout_sec=3.0):
+            print(f"[ROS] 服务未就绪: {self.srv_name} (wait_for_service timeout)")
             return {"success": False, "message": f"ROS服务未就绪: {self.srv_name}"}
 
         # 2. 创建请求对象
@@ -72,17 +87,20 @@ class GenericServiceClient(Node):
         # 4. 异步发送并等待结果
         future = self.cli.call_async(req)
         
-        # 在 spin 中等待直到完成或超时
-        rclpy.spin_until_future_complete(self, future, timeout_sec=timeout_sec)
-
-        if future.done():
-            try:
-                res = future.result()
-                return {
-                    "success": getattr(res, 'success', True),
-                    "message": getattr(res, 'message', '执行完成')
-                }
-            except Exception as e:
-                return {"success": False, "message": f"服务回调异常: {str(e)}"}
-        else:
-            return {"success": False, "message": "服务调用超时"}
+        # ⚠️ 关键修改：不能在回调线程中再次调用 spin (这会导致死锁或崩溃)
+        # 使用手动循环等待 future 完成，以支持 timeout
+        import time
+        start_time = time.time()
+        while not future.done():
+            time.sleep(0.05)
+            if time.time() - start_time > timeout_sec:
+                return {"success": False, "message": f"服务调用超时 ({timeout_sec}s)"}
+        
+        try:
+            result = future.result()
+            return {
+                "success": getattr(result, 'success', True),
+                "message": getattr(result, 'message', '执行完成')
+            }
+        except Exception as e:
+             return {"success": False, "message": f"服务调用异常/超时: {str(e)}"}

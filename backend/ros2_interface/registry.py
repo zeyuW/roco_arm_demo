@@ -5,9 +5,10 @@ import rclpy
 from .generic_client import GenericServiceClient
 
 class Ros2ClientRegistry:
-    def __init__(self):
+    def __init__(self, executor=None):
         self._clients = {} 
         self._initialized = False
+        self.executor = executor
         self.config = self._load_config()
 
     def _load_config(self):
@@ -49,7 +50,12 @@ class Ros2ClientRegistry:
         
         if client_key not in self._clients:
             print(f"[Registry] Creating new client for: {srv_name} ({srv_type})")
-            self._clients[client_key] = GenericServiceClient(srv_type, srv_name)
+            new_client = GenericServiceClient(srv_type, srv_name)
+            self._clients[client_key] = new_client
+            
+            # 如果提供了 executor，立即将新节点加入
+            if self.executor:
+                self.executor.add_node(new_client)
         
         # 返回 (客户端, 配置信息)
         return self._clients[client_key], info

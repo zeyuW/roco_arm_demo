@@ -1,71 +1,51 @@
-# tests/test_arm.mqtt
-
-# --- 1. 环境配置 ---
-host=localhost
+host=127.0.0.1
 port=1883
-# 自动生成唯一ID，符合 JSON-RPC 标准
-id={{$uuid}}
-# 或者有的插件使用 {{uuidv4}}
-# id={{uuidv4}}
 
-# 定义你的核心 Topic
-request_topic=roco_arm/rpc/request
-response_topic=roco_arm/rpc/response
+# %%
+url: mqtt-tcp://{{host}}:{{port}}
 
-# --- 2. 连接配置 (点击下方的 Connection 建立连接) ---
-# @name LocalConnection
-mqtt://{{host}}:{{port}}
+# $$
+roco_arm/rpc/request
+roco_arm/rpc/response
+roco_arm/status
 
-# 订阅响应 Topic (点击它可以实时看到返回结果)
-sub {{response_topic}}
-
-
-# --- 3. 测试用例区 (点击每条上面的 Run/Send 按钮) ---
-
-# ### [Case 1] 机械臂使能
-pub {{request_topic}}
+# ## 机械臂使能
+roco_arm/rpc/request
 {
     "jsonrpc": "2.0",
-    "id": "{{id}}",
     "method": "arm_enable",
-    "params": {
-        "value": true
-    }
+    "id": "test_01",
+    "params": {}
 }
 
-# ### [Case 2] 机械臂去使能
-pub {{request_topic}}
+# ## 机械臂去使能
+roco_arm/rpc/request
 {
     "jsonrpc": "2.0",
-    "id": "{{id}}",
     "method": "arm_disable",
-    "params": {
-        "value": false
-    }
+    "id": "{{$uuid}}",
+    "params": {}
 }
 
-# ### [Case 3] 关节移动 (带速度参数)
-# 这是我们刚才讨论的新增功能
-pub {{request_topic}}
+# ## 移动关节 (带速度)
+roco_arm/rpc/request
 {
     "jsonrpc": "2.0",
-    "id": "{{id}}",
     "method": "move_joint",
+    "id": "{{$uuid}}",
     "params": {
-        "joints": [0.0, -1.57, 0.0, 0.0, 0.0, 0.0],
-        "speed": 50,
-        "acc": 10
+        "joints": [10.0, 20.0, 30.0, 0.0, 90.0, 0.0],
+        "speed": 30.0
     }
 }
 
-
-# 模拟前端
-mosquitto_pub -t "roco_arm/rpc/request" -m '{
-  "jsonrpc": "2.0",
-  "method": "move_joint",
-  "params": {
-      "joints": [0.1, 0.2, 0.3, 0.0, 0.0, 0.0],
-      "speed": 50.0
-  },
-  "id": "test_py_node"
-}'
+# ## 移动关节 (默认速度)
+roco_arm/rpc/request
+{
+    "jsonrpc": "2.0",
+    "method": "move_joint",
+    "id": "{{$uuid}}",
+    "params": {
+        "joints": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    }
+}

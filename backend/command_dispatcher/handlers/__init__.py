@@ -1,8 +1,10 @@
 # backend/command_dispatcher/handlers/__init__.py
+from gc import disable
 import os
 import yaml
+from command_dispatcher.dispatcher import CommandDispatcher
 
-def auto_register_handlers(dispatcher, ros_registry):
+def auto_register_handlers(dispatcher: CommandDispatcher, ros_registry):
     """
     自动注册所有 services.yaml 中定义的指令
     """
@@ -18,6 +20,6 @@ def auto_register_handlers(dispatcher, ros_registry):
                 # 2. 执行调用 (generic_client 会处理参数填充)
                 return client.call(mqtt_params, config_info)
             return handler_func
-
+        
         dispatcher.register(method_name, create_handler())
         print(f"[Handler] Registered: {method_name}")

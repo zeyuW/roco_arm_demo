@@ -40,7 +40,9 @@ class MqttBridge:
             }
 
         except Exception as e:
-            print(f"[MQTT] 消息处理异常: {e}, payload={payload}")
+            print(f"[MQTT] 消息处理异常: {e}")
+            print(f"[MQTT] 原始 Payload (repr): {repr(msg.payload)}")
+            print(f"[MQTT] 原始 Payload (bytes): {msg.payload}")
             response = {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -48,6 +50,21 @@ class MqttBridge:
             }
 
         client.publish(RESPONSE_TOPIC, json.dumps(response))
+        print(f"[MQTT] 已回复响应 -> {RESPONSE_TOPIC}: id={req_id}")
+
+    def publish(self, topic, payload):
+        """发布消息到指定Topic"""
+        if isinstance(payload, dict):
+            payload = json.dumps(payload)
+        self.client.publish(topic, payload)
+
+    def start(self):
+        """启动非阻塞循环 (使用独立线程)"""
+        self.client.loop_start()
+
+    def stop(self):
+        self.client.loop_stop()
 
     def spin(self):
+        """阻塞循环 (旧接口，兼容保留)"""
         self.client.loop_forever()

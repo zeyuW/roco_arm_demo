@@ -25,6 +25,7 @@ include_directories(
 # 4. 定义可执行文件
 add_executable(arm_driver_node
   src/arm_driver_node.cpp
+  src/driver_config.cpp
 )
 
 target_include_directories(arm_driver_node PRIVATE
@@ -68,6 +69,11 @@ install(TARGETS arm_driver_node
 install(DIRECTORY
   third_party/lib/
   DESTINATION lib/${PROJECT_NAME}/third_party
+)
+
+# 安装头文件 (如果有导出需求)
+install(DIRECTORY include/
+  DESTINATION include/${PROJECT_NAME}
 )
 
 # 安装配置和Launch文件

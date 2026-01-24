@@ -1,0 +1,10 @@
+arm_driver_node:
+  ros__parameters:
+    log_level: "INFO"
+    topic_prefix: "/roco_arm"
+    arm_controller_host: "192.168.0.10"
+    arm_controller_port: 10003
+    box_id: 0
+    rbt_id: 0
+    use_simulation: true
+    status_publish_period_ms: 1000

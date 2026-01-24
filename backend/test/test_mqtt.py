@@ -1,93 +1,89 @@
 #!/usr/bin/env python3
 """
-MQTT 测试脚本 - 用于测试 MQTT broker 连接和消息发送
+MQTT 测试脚本 - 适配 VSMqtt 协议
+功能：
+1. 监听状态上报 (roco_arm/status)
+2. 发送 RPC 请求 (roco_arm/rpc/request)
+3. 接收 RPC 响应 (roco_arm/rpc/response)
 """
 import json
-import paho.mqtt.client as mqtt
 import time
+import uuid
+import paho.mqtt.client as mqtt
 
 BROKER = 'localhost'
 PORT = 1883
-REQUEST_TOPIC = 'roco_arm/arm_01/cmd/enable'
-RESPONSE_TOPIC = 'roco_arm/arm_01/rpc/enable'
+
+TOPIC_REQUEST = 'roco_arm/rpc/request'
+TOPIC_RESPONSE = 'roco_arm/rpc/response'
+TOPIC_STATUS = 'roco_arm/status'
 
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
-        print("✓ MQTT broker 连接成功！")
-        print(f"✓ 正在订阅响应主题: {RESPONSE_TOPIC}")
-        client.subscribe(RESPONSE_TOPIC)
+        print(f"✓ MQTT 连接成功")
+        client.subscribe([(TOPIC_RESPONSE, 0), (TOPIC_STATUS, 0)])
+        print(f"✓ 已订阅: {TOPIC_RESPONSE}, {TOPIC_STATUS}")
     else:
-        print(f"✗ MQTT broker 连接失败，错误代码: {rc}")
-        print("  请确保 MQTT broker 正在运行:")
-        print("  - Ubuntu/Debian: sudo systemctl start mosquitto")
-        print("  - 或运行: mosquitto -v")
+        print(f"✗ 连接失败: {rc}")
 
 def on_message(client, userdata, msg):
-    print(f"\n✓ 收到响应消息:")
-    print(f"  主题: {msg.topic}")
     try:
         payload = json.loads(msg.payload.decode())
-        print(f"  内容: {json.dumps(payload, indent=2, ensure_ascii=False)}")
-    except:
-        print(f"  原始内容: {msg.payload.decode()}")
+        if msg.topic == TOPIC_RESPONSE:
+            print(f"\n[RPC 响应] ID={payload.get('id')}")
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
+        elif msg.topic == TOPIC_STATUS:
+            # 状态消息可能很频繁，只打印简略信息
+            print(f"[状态] timestamp={payload.get('timestamp')} joints={payload.get('act_joint_pos')}", end='\r')
+    except Exception as e:
+        print(f"\n[错误] 解析消息失败: {e}")
 
-def on_disconnect(client, userdata, rc):
-    if rc != 0:
-        print(f"✗ MQTT 连接意外断开，错误代码: {rc}")
+def send_request(client, method, params=None):
+    req_id = str(uuid.uuid4())
+    payload = {
+        "jsonrpc": "2.0",
+        "method": method,
+        "id": req_id,
+        "params": params or {}
+    }
+    print(f"\n[发送请求] {method} (ID: {req_id})")
+    client.publish(TOPIC_REQUEST, json.dumps(payload))
+    return req_id
 
 def main():
-    print("=" * 60)
-    print("MQTT 连接测试工具")
-    print("=" * 60)
-    print(f"\n正在连接到 MQTT broker: {BROKER}:{PORT}")
-    
     client = mqtt.Client()
     client.on_connect = on_connect
     client.on_message = on_message
-    client.on_disconnect = on_disconnect
     
     try:
         client.connect(BROKER, PORT, 60)
         client.loop_start()
+        time.sleep(1) # 等待连接
         
-        # 等待连接建立
-        time.sleep(1)
+        # 1. 发送使能指令
+        send_request(client, "arm_enable", {})
+        time.sleep(2)
         
-        # 发送测试消息
-        print(f"\n发送测试消息到主题: {REQUEST_TOPIC}")
-        test_message = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "enable",
-            "params": {
-                "value": True
-            }
-        }
+        # 2. 发送移动指令
+        send_request(client, "move_joint", {
+            "joints": [10.0, 20.0, 30.0, 0.0, 90.0, 0.0],
+            "speed": 50.0
+        })
+        time.sleep(2)
         
-        print(f"消息内容: {json.dumps(test_message, indent=2, ensure_ascii=False)}")
-        client.publish(REQUEST_TOPIC, json.dumps(test_message))
-        print("消息已发送，等待响应...")
-        print("(按 Ctrl+C 退出)\n")
+        # 3. 发送去使能指令
+        send_request(client, "arm_disable", {})
+        time.sleep(2)
         
-        # 保持运行以接收响应
-        try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            print("\n正在退出...")
-            client.loop_stop()
-            client.disconnect()
-            
-    except ConnectionRefusedError:
-        print("✗ 无法连接到 MQTT broker")
-        print("\n请确保 MQTT broker 正在运行:")
-        print("  1. 安装 mosquitto: sudo apt install mosquitto mosquitto-clients")
-        print("  2. 启动服务: sudo systemctl start mosquitto")
-        print("  3. 或直接运行: mosquitto -v")
+        print("\n测试完成，正在退出...")
+        client.loop_stop()
+        client.disconnect()
+        
+    except KeyboardInterrupt:
+        client.loop_stop()
+        client.disconnect()
     except Exception as e:
-        print(f"✗ 发生错误: {e}")
-        import traceback
-        traceback.print_exc()
+        print(f"发生错误: {e}")
 
 if __name__ == '__main__':
     main()

@@ -12,6 +12,7 @@ find_package(std_msgs REQUIRED)
 
 # 生成接口
 rosidl_generate_interfaces(${PROJECT_NAME}
+  "msg/RobotStatus.msg"
   "srv/SetEnable.srv"
   "srv/MoveJoint.srv"
   DEPENDENCIES std_msgs

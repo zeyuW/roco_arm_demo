@@ -18,5 +18,4 @@ move_joint:
   srv_name: "move_joint"
   srv_type: "arm_msgs/srv/MoveJoint"
   defaults:
-    speed: 20.0  # 如果前端没传速度，默认用 20
-  # 这里不需要 mapping 了，因为 generic_client 会自动把 MQTT 的 joints 映射到 ROS 的 joints
+    speed: 30.0  # 如果前端没传速度，默认用 30.0

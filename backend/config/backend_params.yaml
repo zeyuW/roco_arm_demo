@@ -1,0 +1,4 @@
+status_monitor:
+  ros__parameters:
+    robot_status_topic: "robot_status"
+    mqtt_status_topic: "roco_arm/status"

@@ -1,0 +1,37 @@
+#ifndef ROCO_ARM_DRIVER_DRIVER_CONFIG_HPP_
+#define ROCO_ARM_DRIVER_DRIVER_CONFIG_HPP_
+
+#include <string>
+#include <rclcpp/rclcpp.hpp>
+
+namespace roco_arm_driver {
+
+struct DriverConfig {
+    // Parameters
+    std::string log_level;
+    std::string topic_prefix;
+    std::string controller_host;
+    int controller_port;
+    unsigned int box_id;
+    unsigned int rbt_id;
+    bool use_simulation;
+    int status_publish_period_ms;
+    std::string robot_status_topic;
+    std::string set_enable_service;
+    std::string move_joint_service;
+    std::string tcp_name;
+    std::string ucs_name;
+
+    // Load parameters from node
+    void load_from_node(rclcpp::Node* node);
+
+    // Apply log level to the node's logger
+    void apply_log_level(rclcpp::Node* node);
+
+    // Helper to join topic/service names with prefix
+    static std::string join_name(const std::string& prefix, const std::string& name);
+};
+
+} // namespace roco_arm_driver
+
+#endif // ROCO_ARM_DRIVER_DRIVER_CONFIG_HPP_
