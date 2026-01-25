@@ -6,7 +6,7 @@ namespace roco_arm_driver {
 void DriverConfig::load_from_node(rclcpp::Node* node) {
     // Declare parameters with default values
     node->declare_parameter<std::string>("log_level", "INFO");
-    node->declare_parameter<std::string>("topic_prefix", "");
+    node->declare_parameter<std::string>("topic_prefix", "/roco_arm");
     node->declare_parameter<std::string>("arm_controller_host", "192.168.0.10");
     node->declare_parameter<int>("arm_controller_port", 10003);
     node->declare_parameter<int>("box_id", 0);
@@ -19,6 +19,11 @@ void DriverConfig::load_from_node(rclcpp::Node* node) {
     node->declare_parameter<std::string>("move_joint_service", "move_joint");
     node->declare_parameter<std::string>("tcp_name", "TCP");
     node->declare_parameter<std::string>("ucs_name", "Base");
+    node->declare_parameter<std::string>("move_joint_speed_unit", "percent");
+    node->declare_parameter<bool>("move_joint_apply_override", true);
+    node->declare_parameter<double>("move_joint_max_velocity_deg_s", 200.0);
+    node->declare_parameter<double>("move_joint_max_acc_deg_s2", 500.0);
+    node->declare_parameter<double>("move_joint_radius_mm", 0.0);
 
     // Get parameters
     log_level = node->get_parameter("log_level").as_string();
@@ -34,6 +39,11 @@ void DriverConfig::load_from_node(rclcpp::Node* node) {
     move_joint_service = node->get_parameter("move_joint_service").as_string();
     tcp_name = node->get_parameter("tcp_name").as_string();
     ucs_name = node->get_parameter("ucs_name").as_string();
+    move_joint_speed_unit = node->get_parameter("move_joint_speed_unit").as_string();
+    move_joint_apply_override = node->get_parameter("move_joint_apply_override").as_bool();
+    move_joint_max_velocity_deg_s = node->get_parameter("move_joint_max_velocity_deg_s").as_double();
+    move_joint_max_acc_deg_s2 = node->get_parameter("move_joint_max_acc_deg_s2").as_double();
+    move_joint_radius_mm = node->get_parameter("move_joint_radius_mm").as_double();
 
     // Apply log level immediately after loading
     apply_log_level(node);

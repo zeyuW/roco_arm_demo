@@ -21,6 +21,11 @@ struct DriverConfig {
     std::string move_joint_service;
     std::string tcp_name;
     std::string ucs_name;
+    std::string move_joint_speed_unit;
+    bool move_joint_apply_override;
+    double move_joint_max_velocity_deg_s;
+    double move_joint_max_acc_deg_s2;
+    double move_joint_radius_mm;
 
     // Load parameters from node
     void load_from_node(rclcpp::Node* node);

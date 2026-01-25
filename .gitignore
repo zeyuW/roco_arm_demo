@@ -89,3 +89,5 @@ Miniconda3-latest-Linux-x86_64.sh
 z_ref-HansRobot/
 
 prompt/
+.trae/documents/实现机械臂关节状态100ms实时刷新.md
+frontend/package-lock.json

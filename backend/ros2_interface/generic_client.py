@@ -2,13 +2,14 @@
 import importlib
 import rclpy
 from rclpy.node import Node
+import math
 
 class GenericServiceClient(Node):
     def __init__(self, srv_type_str, srv_name):
         safe_name = f"client_{srv_name.replace('/', '_')}"
         super().__init__(safe_name)
         
-        self.declare_parameter('topic_prefix', '')
+        self.declare_parameter('topic_prefix', '/roco_arm')
         topic_prefix = self.get_parameter('topic_prefix').get_parameter_value().string_value
         self.srv_name = self._join_name(topic_prefix, srv_name)
         
@@ -58,6 +59,7 @@ class GenericServiceClient(Node):
             # 获取 ROS 服务的所有字段类型
             ros_fields = req.get_fields_and_field_types()
             defaults = config_info.get('defaults', {}) if config_info else {}
+            joints_unit = (config_info.get('joints_unit', '') if config_info else '').strip().lower()
 
             for field_name, field_type in ros_fields.items():
                 value = None
@@ -77,6 +79,10 @@ class GenericServiceClient(Node):
                             value = [float(x) for x in value]
                         else:
                             value = float(value)
+
+                    if field_name == 'joints' and isinstance(value, list) and joints_unit == 'rad':
+                        value = [float(x) * math.pi / 180.0 for x in value]
+
                     setattr(req, field_name, value)
             
             print(f"[ROS] 发送请求 -> {self.srv_name}: {req}")

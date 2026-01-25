@@ -52,11 +52,10 @@ class MqttBridge:
         client.publish(RESPONSE_TOPIC, json.dumps(response))
         print(f"[MQTT] 已回复响应 -> {RESPONSE_TOPIC}: id={req_id}")
 
-    def publish(self, topic, payload):
-        """发布消息到指定Topic"""
+    def publish(self, topic, payload, qos=0, retain=False):
         if isinstance(payload, dict):
             payload = json.dumps(payload)
-        self.client.publish(topic, payload)
+        self.client.publish(topic, payload, qos=qos, retain=retain)
 
     def start(self):
         """启动非阻塞循环 (使用独立线程)"""

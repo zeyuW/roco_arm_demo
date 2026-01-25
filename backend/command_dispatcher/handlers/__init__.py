@@ -14,7 +14,7 @@ def auto_register_handlers(dispatcher: CommandDispatcher, ros_registry):
         # 使用闭包捕获 method_name
         def create_handler(m_name=method_name):
             def handler_func(mqtt_params):
-                # 1. 调用刚才修复的 get_client_by_config
+                # 1. 调用 get_client_by_config
                 client, config_info = ros_registry.get_client_by_config(m_name)
                 
                 # 2. 执行调用 (generic_client 会处理参数填充)

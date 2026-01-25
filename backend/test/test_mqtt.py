@@ -33,8 +33,11 @@ def on_message(client, userdata, msg):
             print(f"\n[RPC 响应] ID={payload.get('id')}")
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         elif msg.topic == TOPIC_STATUS:
-            # 状态消息可能很频繁，只打印简略信息
-            print(f"[状态] timestamp={payload.get('timestamp')} joints={payload.get('act_joint_pos')}", end='\r')
+            ts = payload.get('ts')
+            joints = payload.get('joint_angles')
+            enabled = payload.get('is_enabled')
+            moving = payload.get('is_moving')
+            print(f"[状态] ts={ts} enabled={enabled} moving={moving} joints={joints}", end='\r')
     except Exception as e:
         print(f"\n[错误] 解析消息失败: {e}")
 

@@ -15,6 +15,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(arm_msgs REQUIRED) # 你的自定义消息包
+find_package(sensor_msgs REQUIRED)
 
 # 3. 包含头文件路径
 include_directories(
@@ -42,6 +43,7 @@ ament_target_dependencies(arm_driver_node
   rclcpp
   rclcpp_lifecycle
   arm_msgs
+  sensor_msgs
 )
 
 # B. 强制链接第三方库 (直接使用文件路径，简单粗暴且有效)

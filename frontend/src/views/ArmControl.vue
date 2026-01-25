@@ -64,11 +64,13 @@
               ref="jointInputs"
               type="number" 
               class="joint-input" 
-              v-model.number="joint.value" 
+              v-model.number="joint.target" 
               step="0.001"
               @change="handleInputChange(index)"
               @keydown.enter="$event.target.blur()"
             />
+
+            <span class="joint-actual">A: {{ formatActual(joint.actual) }}</span>
             
             <button class="ctrl-btn minus" @click="adjustJoint(index, -stepSize)">
               -
@@ -83,12 +85,8 @@
                 :min="joint.min" 
                 :max="joint.max" 
                 step="0.1"
-                :value="joint.value"
+                :value="joint.target"
                 @input="handleSliderInput(index, $event)"
-                @mousedown="isDragging = true"
-                @mouseup="isDragging = false"
-                @touchstart="isDragging = true"
-                @touchend="isDragging = false"
               />
             </div>
             
@@ -139,6 +137,7 @@
 <script>
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { markRaw } from 'vue';
 
 export default {
   name: 'ArmControl',
@@ -147,16 +146,16 @@ export default {
       currentTab: 'monitor',
       modelLoaded: false,
       robotEnabled: false,
-      globalSpeed: 20, // Global Speed
+      globalSpeed: 30, // Global Speed
       stepSize: 10,    // Step size for +/- buttons
       // Initial Joint Values
       joints: [
-        { name: 'J1', value: 0.000, min: -360, max: 360 },
-        { name: 'J2', value: -250.000, min: -270, max: 270 },
-        { name: 'J3', value: -250.000, min: -270, max: 270 },
-        { name: 'J4', value: -250.000, min: -270, max: 270 },
-        { name: 'J5', value: -250.000, min: -270, max: 270 },
-        { name: 'J6', value: 0.000, min: -360, max: 360 },
+        { name: 'J1', target: 0.000, actual: 0.000, min: -360, max: 360 },
+        { name: 'J2', target: -250.000, actual: -250.000, min: -270, max: 270 },
+        { name: 'J3', target: -250.000, actual: -250.000, min: -270, max: 270 },
+        { name: 'J4', target: -250.000, actual: -250.000, min: -270, max: 270 },
+        { name: 'J5', target: -250.000, actual: -250.000, min: -270, max: 270 },
+        { name: 'J6', target: 0.000, actual: 0.000, min: -360, max: 360 },
       ],
       // Three.js objects
       scene: null,
@@ -164,17 +163,42 @@ export default {
       renderer: null,
       controls: null,
       robotGroup: null,
+      urdfRobot: null,
+      useUrdfModel: true,
+      urdfModelUrl: '/urdf/elfin5.urdf',
+      urdfPackages: {
+        elfin_description: '/ros_pkgs/elfin_description',
+        elfin5_ros2_gazebo: '/ros_pkgs/elfin5_ros2_gazebo',
+      },
+      urdfJointMap: ['elfin_joint1', 'elfin_joint2', 'elfin_joint3', 'elfin_joint4', 'elfin_joint5', 'elfin_joint6'],
+      urdfRootRotation: { x: -Math.PI / 2, y: 0, z: 0 },
       gridHelper: null,
       axesHelper: null,
-      isDragging: false,
+      latestStatus: null,
+      lastStatusReceivedMs: 0,
+      statusApplyTimer: null,
+      didInitTargetFromActual: false,
+      commandDebounceTimer: null,
     };
+  },
+  watch: {
+    globalSpeed(newValue) {
+      const n = Number(newValue);
+      if (!Number.isFinite(n)) return;
+      const clamped = Math.max(1, Math.min(100, n));
+      if (clamped !== n) {
+        this.globalSpeed = clamped;
+        return;
+      }
+      if (!this.didInitTargetFromActual) return;
+      this.sendJointCommand();
+    }
   },
   mounted() {
     this.initThree();
     this.animate();
     window.addEventListener('resize', this.onWindowResize);
-    this.createDummyRobot();
-    this.modelLoaded = true;
+    this.initRobotModel();
 
     // Subscribe to MQTT Status
     if (this.$mqtt) {
@@ -182,6 +206,10 @@ export default {
       // Also subscribe to generic /event alias just in case
       this.$mqtt.onEvent('/event', this.handleStatusUpdate);
     }
+
+    this.statusApplyTimer = setInterval(() => {
+      this.applyLatestStatus();
+    }, 100);
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.onWindowResize);
@@ -192,38 +220,74 @@ export default {
       this.$mqtt.offEvent('roco_arm/status', this.handleStatusUpdate);
       this.$mqtt.offEvent('/event', this.handleStatusUpdate);
     }
+    if (this.statusApplyTimer) {
+      clearInterval(this.statusApplyTimer);
+      this.statusApplyTimer = null;
+    }
+    if (this.commandDebounceTimer) {
+      clearTimeout(this.commandDebounceTimer);
+      this.commandDebounceTimer = null;
+    }
   },
   methods: {
     formatValue(val) {
       return val.toFixed(3);
     },
 
+    formatActual(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num)) return '--';
+      return num.toFixed(2);
+    },
+
+    async initRobotModel() {
+      if (this.useUrdfModel) {
+        const ok = await this.loadURDF(this.urdfModelUrl);
+        if (ok) {
+          this.modelLoaded = true;
+          return;
+        }
+      }
+      this.createDummyRobot();
+      this.modelLoaded = true;
+    },
+
     // Handle Status Update from Backend
     handleStatusUpdate(data) {
-      // Update Enable Status
+      if (!data) return;
+      this.latestStatus = data;
+      this.lastStatusReceivedMs = Date.now();
+    },
+
+    applyLatestStatus() {
+      const data = this.latestStatus;
+      if (!data) return;
+
       if (data.is_enabled !== undefined) {
-        this.robotEnabled = data.is_enabled;
+        this.robotEnabled = !!data.is_enabled;
       }
 
-      // Update Joints (Only if not currently interacting to avoid jumping)
-      // Note: In a real system, you might want a "Sync" button or smarter logic.
-      // For now, we trust the UI's local state when dragging.
-      if (!this.isDragging && data.joint_angles && Array.isArray(data.joint_angles)) {
-         // Assuming data.joint_angles is [J1, J2, J3, J4, J5, J6]
-         data.joint_angles.forEach((angle, index) => {
-           if (this.joints[index]) {
-             this.joints[index].value = angle;
-             // Update DOM elements to match backend state
-             if (this.$refs.jointInputs && this.$refs.jointInputs[index]) {
-               this.$refs.jointInputs[index].value = angle;
-             }
-             if (this.$refs.jointSliders && this.$refs.jointSliders[index]) {
-               this.$refs.jointSliders[index].value = angle;
-             }
-           }
-         });
-         this.updateRobotPose();
+      if (!data.joint_angles || !Array.isArray(data.joint_angles)) return;
+      if (data.joint_angles.length < 6) return;
+
+      let changed = false;
+      for (let i = 0; i < 6; i++) {
+        const angle = Number(data.joint_angles[i]);
+        if (!Number.isFinite(angle)) continue;
+        if (!this.joints[i]) continue;
+        if (Math.abs(this.joints[i].actual - angle) > 0.0001) changed = true;
+        this.joints[i].actual = angle;
       }
+      if (!this.didInitTargetFromActual) {
+        for (let i = 0; i < 6; i++) {
+          if (!this.joints[i]) continue;
+          const a = Number(this.joints[i].actual);
+          if (!Number.isFinite(a)) continue;
+          this.joints[i].target = a;
+        }
+        this.didInitTargetFromActual = true;
+      }
+      if (changed) this.updateRobotPose('actual');
     },
 
     // Unified method to update joint value and force UI refresh
@@ -231,19 +295,9 @@ export default {
       const joint = this.joints[index];
       
       // Update data model
-      joint.value = newValue;
+      joint.target = newValue;
 
-      // Force direct DOM update for input box
-      if (this.$refs.jointInputs && this.$refs.jointInputs[index]) {
-        this.$refs.jointInputs[index].value = newValue;
-      }
-
-      // Force direct DOM update for slider
-      if (this.$refs.jointSliders && this.$refs.jointSliders[index]) {
-        this.$refs.jointSliders[index].value = newValue;
-      }
-      
-      this.updateRobotPose();
+      this.updateRobotPose('target');
       this.sendJointCommand(); // Send to MQTT
     },
 
@@ -252,18 +306,20 @@ export default {
       if (!this.$mqtt) return;
       
       // Collect all joint values
-      const jointValues = this.joints.map(j => j.value);
+      const jointValues = this.joints.map(j => j.target);
       
-      // Send move_joint command
-      // Topic: roco_arm/rpc/request (handled by $mqtt.command)
-      // Method: move_joint
-      // Params: { joints: [...], speed: this.globalSpeed }
-      this.$mqtt.command('move_joint', {
-        joints: jointValues,
-        speed: this.globalSpeed
-      }).catch(err => {
-        console.error('Failed to send move_joint:', err);
-      });
+      if (this.commandDebounceTimer) {
+        clearTimeout(this.commandDebounceTimer);
+      }
+      this.commandDebounceTimer = setTimeout(() => {
+        this.commandDebounceTimer = null;
+        this.$mqtt.command('move_joint', {
+          joints: jointValues,
+          speed: this.globalSpeed
+        }).catch(err => {
+          console.error('Failed to send move_joint:', err);
+        });
+      }, 80);
     },
 
     async handleEnable() {
@@ -300,7 +356,7 @@ export default {
     // Handle manual text input change (on blur or enter)
     handleInputChange(index) {
       const joint = this.joints[index];
-      let val = parseFloat(joint.value);
+      let val = parseFloat(joint.target);
       
       // Validation and Clamping
       if (isNaN(val)) val = 0; // Fallback
@@ -318,14 +374,14 @@ export default {
 
     adjustJoint(index, delta) {
       const joint = this.joints[index];
-      let newValue = joint.value + delta;
+      let newValue = joint.target + delta;
       
       // Clamp value within range
       if (newValue < joint.min) newValue = joint.min;
       if (newValue > joint.max) newValue = joint.max;
 
       // Update if value changed
-      if (Math.abs(joint.value - newValue) > 0.0001) {
+      if (Math.abs(joint.target - newValue) > 0.0001) {
         this.updateJointValue(index, newValue);
       }
     },
@@ -339,16 +395,16 @@ export default {
       const height = container.clientHeight;
 
       // 1. Scene
-      this.scene = new THREE.Scene();
+      this.scene = markRaw(new THREE.Scene());
       this.scene.background = new THREE.Color(0xF5F5F5); // Background #F5F5F5
 
       // 2. Camera
-      this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+      this.camera = markRaw(new THREE.PerspectiveCamera(45, width / height, 0.1, 1000));
       this.camera.position.set(20, 20, 20);
       this.camera.lookAt(0, 0, 0);
 
       // 3. Renderer
-      this.renderer = new THREE.WebGLRenderer({ antialias: true });
+      this.renderer = markRaw(new THREE.WebGLRenderer({ antialias: true }));
       this.renderer.setSize(width, height);
       this.renderer.shadowMap.enabled = true;
       container.appendChild(this.renderer.domElement);
@@ -364,15 +420,15 @@ export default {
 
       // 5. Grid Helper (Colors: Center=DarkGrey, Grid=Grey)
       // Adjusted colors for better visibility on #F5F5F5 background
-      this.gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x999999);
+      this.gridHelper = markRaw(new THREE.GridHelper(20, 20, 0x444444, 0x999999));
       this.scene.add(this.gridHelper);
 
       // 5.1 Axes Helper
-      this.axesHelper = new THREE.AxesHelper(5);
+      this.axesHelper = markRaw(new THREE.AxesHelper(5));
       this.scene.add(this.axesHelper);
 
       // 6. Controls
-      this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+      this.controls = markRaw(new OrbitControls(this.camera, this.renderer.domElement));
       this.controls.enableDamping = true;
     },
 
@@ -382,7 +438,7 @@ export default {
      *            -> Link4 (J4: Roll) -> Link5 (J5: Pitch) -> Link6 (J6: Roll)
      */
     createDummyRobot() {
-      this.robotGroup = new THREE.Group();
+      this.robotGroup = markRaw(new THREE.Group());
       this.scene.add(this.robotGroup);
 
       const materialColor = 0x0078FF; // Blue
@@ -491,35 +547,57 @@ export default {
       pointer.position.y = 0.5;
       this.link6.add(pointer);
       
-      this.updateRobotPose();
+      this.updateRobotPose('target');
     },
 
     /**
      * Update robot pose based on joint values
      */
-    updateRobotPose() {
+    updateRobotPose(source = 'target') {
       if (!this.robotGroup) return;
 
       const degToRad = (deg) => deg * (Math.PI / 180);
+      const getAngleDeg = (i) => {
+        const joint = this.joints?.[i];
+        if (!joint) return 0;
+        const v = source === 'actual' ? joint.actual : joint.target;
+        const n = Number(v);
+        return Number.isFinite(n) ? n : 0;
+      };
+
+      if (this.urdfRobot) {
+        for (let i = 0; i < 6; i++) {
+          const jointName = this.urdfJointMap?.[i];
+          if (!jointName) continue;
+          const angleDeg = getAngleDeg(i);
+          const angleRad = degToRad(angleDeg);
+          if (!Number.isFinite(angleRad)) continue;
+          try {
+            this.urdfRobot.setJointValue(jointName, angleRad);
+          } catch (e) {
+          }
+        }
+        return;
+      }
 
       // Standard 6-Axis Articulated Robot Kinematics Mapping (Approximate)
       // J1: Yaw (Rotate around Y)
-      if (this.link1) this.link1.rotation.y = degToRad(-this.joints[0].value); // Invert if needed to match RH rule
+      if (this.link1) this.link1.rotation.y = degToRad(-getAngleDeg(0)); // Invert if needed to match RH rule
 
       // J2: Pitch (Rotate around Z or X)
-      if (this.link2) this.link2.rotation.z = degToRad(this.joints[1].value);
+      if (this.link2) this.link2.rotation.z = degToRad(getAngleDeg(1));
 
       // J3: Pitch
-      if (this.link3) this.link3.rotation.z = degToRad(this.joints[2].value);
+      if (this.link3) this.link3.rotation.z = degToRad(getAngleDeg(2));
 
       // J4: Roll (Rotate around Y axis of forearm)
-      if (this.link4) this.link4.rotation.y = degToRad(this.joints[3].value);
+      if (this.link4) this.link4.rotation.y = degToRad(getAngleDeg(3));
 
       // J5: Pitch
-      if (this.link5) this.link5.rotation.z = degToRad(this.joints[4].value);
+      if (this.link5) this.link5.rotation.z = degToRad(getAngleDeg(4));
 
       // J6: Roll (Rotate around Tool axis)
-      if (this.link6) this.link6.rotation.y = degToRad(this.joints[5].value);
+      if (this.link6) this.link6.rotation.y = degToRad(getAngleDeg(5));
     },
 
     /**
@@ -552,10 +630,177 @@ export default {
      * Placeholder for URDF Loader
      * Call this when you have the URDF file and loader set up.
      */
-    loadURDF(url) {
-      // 1. Import URDFLoader
-      // 2. loader.load(url, (result) => { this.robotGroup.add(result.scene); ... })
-      console.log('URDF loading interface reserved.', url);
+    async loadURDF(url) {
+      try {
+        const [{ default: URDFLoader }, stlMod, daeMod, gltfMod] = await Promise.all([
+          import('urdf-loader'),
+          import('three/examples/jsm/loaders/STLLoader.js'),
+          import('three/examples/jsm/loaders/ColladaLoader.js'),
+          import('three/examples/jsm/loaders/GLTFLoader.js'),
+        ]);
+
+        const { STLLoader } = stlMod;
+        const { ColladaLoader } = daeMod;
+        const { GLTFLoader } = gltfMod;
+
+        const manager = new THREE.LoadingManager();
+        const loader = new URDFLoader(manager);
+        const urlStr = String(url || '');
+        const basePath = urlStr.includes('/') ? urlStr.slice(0, urlStr.lastIndexOf('/') + 1) : '';
+
+        loader.workingPath = basePath;
+        loader.packages = this.urdfPackages || {};
+        const joinUrl = (base, tail) => {
+          const b = String(base || '').replace(/\/+$/, '');
+          const t = String(tail || '').replace(/^\/+/, '');
+          if (!b) return '/' + t;
+          return `${b}/${t}`;
+        };
+
+        const resolvePackageUrl = (pkgName, pkgRelativePath) => {
+          const pkg = String(pkgName || '').trim();
+          if (!pkg) return null;
+          const base = loader.packages?.[pkg] || this.urdfPackages?.[pkg] || `/ros_pkgs/${pkg}`;
+          return joinUrl(base, pkgRelativePath);
+        };
+
+        const rewriteMeshUrl = (originalPath) => {
+          let p = String(originalPath || '').trim();
+          if (!p) return p;
+
+          if (p.startsWith('package://')) {
+            const rest = p.slice('package://'.length);
+            const slash = rest.indexOf('/');
+            const pkg = slash >= 0 ? rest.slice(0, slash) : rest;
+            const rel = slash >= 0 ? rest.slice(slash + 1) : '';
+            return resolvePackageUrl(pkg, rel) || p;
+          }
+
+          if (p.startsWith('file://')) {
+            p = p.slice('file://'.length);
+          }
+
+          const findMatch = p.match(/^\$\(\s*find\s+([^)]+?)\s*\)(\/.*)$/);
+          if (findMatch) {
+            const pkg = findMatch[1];
+            const rel = findMatch[2].replace(/^\/+/, '');
+            return resolvePackageUrl(pkg, rel) || p;
+          }
+
+          const pkgEntries = Object.entries(loader.packages || {});
+          for (const [pkg, base] of pkgEntries) {
+            const shareToken = `/share/${pkg}/`;
+            const pkgToken = `/${pkg}/`;
+            const idxShare = p.indexOf(shareToken);
+            if (idxShare >= 0) {
+              const rel = p.slice(idxShare + shareToken.length);
+              return joinUrl(base, rel);
+            }
+            const idxPkg = p.indexOf(pkgToken);
+            if (idxPkg >= 0) {
+              const rel = p.slice(idxPkg + pkgToken.length);
+              return joinUrl(base, rel);
+            }
+          }
+
+          const meshesIdx = p.indexOf('/meshes/');
+          if (meshesIdx >= 0) {
+            const rel = p.slice(meshesIdx + '/meshes/'.length);
+            return joinUrl('/meshes', rel);
+          }
+
+          if (p.startsWith('/')) return p;
+          return p;
+        };
+
+        loader.loadMeshCb = (pathToModel, meshManager, onComplete) => {
+          const path = rewriteMeshUrl(pathToModel);
+          const ext = path.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase();
+
+          if (ext === 'stl') {
+            const stlLoader = new STLLoader(meshManager);
+            stlLoader.load(
+              path,
+              geometry => {
+                const material = new THREE.MeshStandardMaterial({ color: 0x999999 });
+                const mesh = new THREE.Mesh(geometry, material);
+                onComplete(mesh);
+              },
+              undefined,
+              err => onComplete(null, err),
+            );
+            return;
+          }
+
+          if (ext === 'dae') {
+            const daeLoader = new ColladaLoader(meshManager);
+            daeLoader.load(
+              path,
+              result => onComplete(result.scene),
+              undefined,
+              err => onComplete(null, err),
+            );
+            return;
+          }
+
+          if (ext === 'glb' || ext === 'gltf') {
+            const gltfLoader = new GLTFLoader(meshManager);
+            gltfLoader.load(
+              path,
+              result => onComplete(result.scene),
+              undefined,
+              err => onComplete(null, err),
+            );
+            return;
+          }
+
+          onComplete(null, new Error(`Unsupported mesh: ${path}`));
+        };
+
+        const robot = await loader.loadAsync(urlStr);
+        this.urdfRobot = markRaw(robot);
+        this.urdfRobot.rotation.set(
+          this.urdfRootRotation.x,
+          this.urdfRootRotation.y,
+          this.urdfRootRotation.z,
+        );
+
+        const loadedJointNames = Object.keys(this.urdfRobot.joints || {});
+        const buildJointMap = (names) => {
+          const n = new Set(names);
+          if (['elfin_joint1', 'elfin_joint2', 'elfin_joint3', 'elfin_joint4', 'elfin_joint5', 'elfin_joint6'].every(k => n.has(k))) {
+            return ['elfin_joint1', 'elfin_joint2', 'elfin_joint3', 'elfin_joint4', 'elfin_joint5', 'elfin_joint6'];
+          }
+          if (['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6'].every(k => n.has(k))) {
+            return ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'joint6'];
+          }
+          const ordered = [];
+          for (let i = 1; i <= 6; i++) {
+            const suffix = String(i);
+            const hit = names.find(k => k.endsWith(suffix));
+            if (hit) ordered.push(hit);
+          }
+          return ordered.length === 6 ? ordered : null;
+        };
+
+        const suggested = buildJointMap(loadedJointNames);
+        if (suggested && (!Array.isArray(this.urdfJointMap) || this.urdfJointMap.length !== 6 || !this.urdfJointMap.every(j => loadedJointNames.includes(j)))) {
+          this.urdfJointMap = suggested;
+        }
+
+        if (this.robotGroup) {
+          this.scene.remove(this.robotGroup);
+        }
+        this.robotGroup = this.urdfRobot;
+        this.scene.add(this.urdfRobot);
+        this.updateRobotPose('target');
+
+        console.log('[URDF] joints:', Object.keys(this.urdfRobot.joints || {}));
+        return true;
+      } catch (e) {
+        console.error('[URDF] load failed:', e);
+        return false;
+      }
     },
 
     toggleAxesHelper(e) {
@@ -882,6 +1127,15 @@ export default {
   margin: 0 5px;
   outline: none;
   text-align: center;
+}
+
+.joint-actual {
+  width: 18%;
+  color: #999999;
+  font-size: 12px;
+  margin-right: 5px;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .joint-input:focus {

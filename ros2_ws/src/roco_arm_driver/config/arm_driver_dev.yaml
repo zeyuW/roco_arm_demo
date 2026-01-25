@@ -7,4 +7,4 @@ arm_driver_node:
     box_id: 0
     rbt_id: 0
     use_simulation: true
-    status_publish_period_ms: 1000
+    status_publish_period_ms: 100

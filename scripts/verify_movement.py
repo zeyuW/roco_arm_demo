@@ -16,6 +16,7 @@ scripts/verify_movement.py
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
 from arm_msgs.msg import RobotStatus
 from arm_msgs.srv import MoveJoint
 import time
@@ -31,11 +32,14 @@ class SafeMover(Node):
         move_service = self._join_name(topic_prefix, 'move_joint')
         
         # 1. 订阅状态
+        qos = QoSProfile(depth=10)
+        qos.reliability = ReliabilityPolicy.BEST_EFFORT
+        qos.durability = DurabilityPolicy.VOLATILE
         self.status_sub = self.create_subscription(
             RobotStatus, 
             status_topic, 
             self.status_cb, 
-            10
+            qos
         )
         
         # 2. 创建服务客户端

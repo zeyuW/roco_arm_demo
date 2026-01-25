@@ -18,10 +18,6 @@ def main():
     ros_registry = Ros2ClientRegistry(executor=executor) 
     # ros_registry.init() # 已在外部初始化
 
-    # 将 registry 中的所有 clients 加入到 executor
-    # 注意：此时 clients 还是空的，需要在 registry 动态创建 client 后手动 add_node (需要修改 registry)
-    # 或者我们在这里不处理，改为在 GenericServiceClient 中不使用 spin_until_future_complete
-
     dispatcher = CommandDispatcher()    #命令调度器，存储命令与对应的处理函数
     auto_register_handlers(dispatcher, ros_registry)    #自动注册，提前把handler中的命令与处理函数注册到command Dispatcher
 

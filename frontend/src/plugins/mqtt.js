@@ -99,6 +99,30 @@ class MQTTClient {
         }
       })
     })
+
+    this.subscriptions.forEach((value, topic) => {
+      if (coreTopics.includes(topic)) return
+      this.client.subscribe(topic, { qos: value?.options?.qos ?? 0 }, (error) => {
+        if (error) {
+          console.error(`[MQTT] 重新订阅失败: ${topic}`, error)
+        } else {
+          console.log(`[MQTT] 已重新订阅: ${topic}`)
+        }
+      })
+    })
+
+    this.eventCallbacks.forEach((_callbacks, topic) => {
+      if (!topic || topic === EVENT_TOPIC || topic === '/event') return
+      if (coreTopics.includes(topic)) return
+      if (this.subscriptions.has(topic)) return
+      this.client.subscribe(topic, { qos: 0 }, (error) => {
+        if (error) {
+          console.error(`[MQTT] 事件主题订阅失败: ${topic}`, error)
+        } else {
+          console.log(`[MQTT] 已订阅事件主题: ${topic}`)
+        }
+      })
+    })
   }
 
   triggerConnectionCallbacks(status, data = null) {
@@ -138,18 +162,45 @@ class MQTTClient {
 
       if (topic === RESPONSE_TOPIC) {
         this.handleResponseMessage(data)
-      } else if (topic === EVENT_TOPIC) {
+        return
+      }
+
+      if (topic === EVENT_TOPIC) {
         this.handleEventMessage(topic, data)
+      }
+
+      if (this.eventCallbacks.has(topic)) {
+        this.eventCallbacks.get(topic).forEach(callback => {
+          if (callback) {
+            try {
+              callback(data)
+            } catch (error) {
+              console.error('[MQTT] 事件回调错误:', error)
+            }
+          }
+        })
+      }
+
+      if (this.subscriptions.has(topic)) {
+        const { callback } = this.subscriptions.get(topic)
+        if (callback) {
+          try {
+            callback(data, topic)
+          } catch (error) {
+            console.error('[MQTT] 订阅回调错误:', error)
+          }
+        }
       }
     } catch (error) {
       console.error('[MQTT] 消息解析错误:', error)
     }
   }
 
+
   handleEventMessage(topic, data) {
     // 触发注册的事件回调
     // 这里假设注册时使用 topic 或 '/event' (别名)
-    const dispatchTopics = [topic, '/event', 'roco_arm/status']
+    const dispatchTopics = [topic, '/event']
     
     dispatchTopics.forEach(t => {
       if (this.eventCallbacks.has(t)) {
@@ -267,6 +318,18 @@ class MQTTClient {
       this.eventCallbacks.set(key, [])
     }
     this.eventCallbacks.get(key).push(callback)
+
+    if (this.isConnected && key && key !== EVENT_TOPIC && key !== '/event' && key !== RESPONSE_TOPIC) {
+      if (!this.subscriptions.has(key)) {
+        this.client.subscribe(key, { qos: 0 }, (error) => {
+          if (error) {
+            console.error(`[MQTT] 事件主题订阅失败: ${key}`, error)
+          } else {
+            console.log(`[MQTT] 已订阅事件主题: ${key}`)
+          }
+        })
+      }
+    }
   }
 
   offEvent(topic, callback) {

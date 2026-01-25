@@ -2,3 +2,7 @@ status_monitor:
   ros__parameters:
     robot_status_topic: "robot_status"
     mqtt_status_topic: "roco_arm/status"
+    mqtt_status_qos: 0
+    mqtt_status_retain: true
+    mqtt_status_period_ms: 50
+    mqtt_status_precision: 2

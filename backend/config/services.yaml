@@ -17,5 +17,6 @@ arm_disable:
 move_joint:
   srv_name: "move_joint"
   srv_type: "arm_msgs/srv/MoveJoint"
+  joints_unit: "deg"
   defaults:
     speed: 30.0  # 如果前端没传速度，默认用 30.0
