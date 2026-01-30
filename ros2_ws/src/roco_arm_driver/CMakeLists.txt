@@ -24,6 +24,13 @@ include_directories(
 )
 
 # 4. 定义可执行文件
+# 新增节点/模块（新增一个可执行程序）时通常需要改动：
+# - add_executable(新节点名 src/xxx_node.cpp ...)
+# - ament_target_dependencies(新节点名 ... 依赖包 ...)
+# - install(TARGETS 新节点名 DESTINATION lib/${PROJECT_NAME})
+#
+# 通常不需要改动：
+# - third_party 的链接与 RPATH 逻辑（除非厂家 SDK 变化或新增额外 .so）
 add_executable(arm_driver_node
   src/arm_driver_node.cpp
   src/driver_config.cpp

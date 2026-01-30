@@ -5,12 +5,11 @@ import { getConfig } from './config'
 // V2.0 协议定义的主题
 const COMMAND_TOPIC = 'roco_arm/rpc/request'
 const RESPONSE_TOPIC = 'roco_arm/rpc/response'
-const EVENT_TOPIC = 'roco_arm/event'
 // const LOG_TOPIC = 'roco_arm/log' // 暂未定义，预留
 
 /**
  * MQTT通信插件
- * 适配 roco_arm_demo 项目 V2.0 协议
+ * 适配 roco_arm_demo 项目 V3.0 协议
  */
 
 class MQTTClient {
@@ -88,7 +87,7 @@ class MQTTClient {
   }
 
   autoSubscribe() {
-    const coreTopics = [RESPONSE_TOPIC, EVENT_TOPIC]
+    const coreTopics = [RESPONSE_TOPIC]
     
     coreTopics.forEach(topic => {
       this.client.subscribe(topic, { qos: 1 }, (error) => {
@@ -112,7 +111,7 @@ class MQTTClient {
     })
 
     this.eventCallbacks.forEach((_callbacks, topic) => {
-      if (!topic || topic === EVENT_TOPIC || topic === '/event') return
+      if (!topic) return
       if (coreTopics.includes(topic)) return
       if (this.subscriptions.has(topic)) return
       this.client.subscribe(topic, { qos: 0 }, (error) => {
@@ -165,10 +164,6 @@ class MQTTClient {
         return
       }
 
-      if (topic === EVENT_TOPIC) {
-        this.handleEventMessage(topic, data)
-      }
-
       if (this.eventCallbacks.has(topic)) {
         this.eventCallbacks.get(topic).forEach(callback => {
           if (callback) {
@@ -199,8 +194,7 @@ class MQTTClient {
 
   handleEventMessage(topic, data) {
     // 触发注册的事件回调
-    // 这里假设注册时使用 topic 或 '/event' (别名)
-    const dispatchTopics = [topic, '/event']
+    const dispatchTopics = [topic]
     
     dispatchTopics.forEach(t => {
       if (this.eventCallbacks.has(t)) {
@@ -308,18 +302,17 @@ class MQTTClient {
 
   /**
    * 注册事件监听
-   * @param {string} topic - 主题或别名 (如 '/event')
+   * @param {string} topic - 主题
    * @param {Function} callback 
    */
   onEvent(topic, callback) {
-    // 如果用户订阅的是通用别名，映射到实际主题
-    const key = topic === '/event' ? EVENT_TOPIC : topic
+    const key = topic
     if (!this.eventCallbacks.has(key)) {
       this.eventCallbacks.set(key, [])
     }
     this.eventCallbacks.get(key).push(callback)
 
-    if (this.isConnected && key && key !== EVENT_TOPIC && key !== '/event' && key !== RESPONSE_TOPIC) {
+    if (this.isConnected && key && key !== RESPONSE_TOPIC) {
       if (!this.subscriptions.has(key)) {
         this.client.subscribe(key, { qos: 0 }, (error) => {
           if (error) {
@@ -333,7 +326,7 @@ class MQTTClient {
   }
 
   offEvent(topic, callback) {
-    const key = topic === '/event' ? EVENT_TOPIC : topic
+    const key = topic
     if (this.eventCallbacks.has(key)) {
       const callbacks = this.eventCallbacks.get(key)
       const filtered = callbacks.filter(cb => cb !== callback)

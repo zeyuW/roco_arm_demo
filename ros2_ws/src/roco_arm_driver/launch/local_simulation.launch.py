@@ -9,12 +9,21 @@ def generate_launch_description():
     # 直接指定开发环境配置文件
     config_file = os.path.join(pkg_share, 'config', 'arm_driver_dev.yaml')
 
+    # 新增功能模块（新增节点、或同一 launch 拉起多个节点）时通常需要改动：
+    # - 在 LaunchDescription 里追加新的 Node(...)
+    # - 给新 Node 传入对应的参数文件（parameters=[config_file] 或独立 YAML）
+    #
+    # 通常不需要改动：
+    # - get_package_share_directory 的取包方式
+
+    # 创建节点
+    driver_node = Node(
+        package='roco_arm_driver',
+        executable='arm_driver_node',
+        name='arm_driver_node',
+        parameters=[config_file],
+        output='screen'
+    )
     return LaunchDescription([
-        Node(
-            package='roco_arm_driver',
-            executable='arm_driver_node',
-            name='arm_driver_node',
-            parameters=[config_file],
-            output='screen'
-        )
+        driver_node
     ])

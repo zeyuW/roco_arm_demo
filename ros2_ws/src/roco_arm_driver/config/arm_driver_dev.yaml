@@ -1,10 +1,18 @@
 arm_driver_node:
   ros__parameters:
+    # 新增功能（新增 service/topic、增加控制参数等）时通常需要改动：
+    # - 在 ros__parameters 里增加新键（名称需与 driver_config.cpp 中 declare/get 的参数名一致）
+    # - 需要拼接前缀的 service/topic，建议只填相对名，最终由 topic_prefix + join_name() 生成全名
+    #
+    # 通常不需要改动：
+    # - 顶层节点名 arm_driver_node（需与 launch 中 name 一致，否则参数无法注入）
     log_level: "INFO"
     topic_prefix: "/roco_arm"
     arm_controller_host: "192.168.0.10"
     arm_controller_port: 10003
     box_id: 0
     rbt_id: 0
-    use_simulation: true
+    use_simulation: false
     status_publish_period_ms: 100
+    tcp_name: "TCP"
+    ucs_name: "Base"

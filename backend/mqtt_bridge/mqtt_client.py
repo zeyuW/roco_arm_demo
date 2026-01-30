@@ -50,6 +50,7 @@ class MqttBridge:
             }
 
         client.publish(RESPONSE_TOPIC, json.dumps(response))
+    
         print(f"[MQTT] 已回复响应 -> {RESPONSE_TOPIC}: id={req_id}")
 
     def publish(self, topic, payload, qos=0, retain=False):

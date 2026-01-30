@@ -2,10 +2,30 @@
 
 # Get the directory where the script is located
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
+ROS_WS_DIR="$PROJECT_ROOT/ros2_ws"
 
 echo "==========================================="
 echo "   ROCO ARM System Launcher (All-in-One)"
 echo "==========================================="
+
+# --- Activate Environment ---
+if [ -f "/opt/ros/humble/setup.bash" ]; then
+    source /opt/ros/humble/setup.bash
+    echo "[OK] System ROS2 Humble activated"
+else
+    echo "[ERROR] ROS2 environment not found. Please check if ROS2 Humble is installed."
+    exit 1
+fi
+
+if [ -f "$ROS_WS_DIR/install/setup.bash" ]; then
+    source "$ROS_WS_DIR/install/setup.bash"
+    echo "[OK] Workspace environment activated"
+else
+    echo "[ERROR] Workspace install directory not found."
+    echo "Please run build first: colcon build"
+    exit 1
+fi
 
 # Function to cleanup background processes on exit
 cleanup() {

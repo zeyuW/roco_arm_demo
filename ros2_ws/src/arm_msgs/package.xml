@@ -9,6 +9,11 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <!-- 新增 msg/srv/action 或引入新的消息依赖（geometry_msgs 等）时通常需要改动：
+       - 增加对应的 <depend>xxx</depend>
+
+       通常不需要改动：
+       - member_of_group 与 build_type -->
   <build_depend>rosidl_default_generators</build_depend>
 
   <exec_depend>rosidl_default_runtime</exec_depend>

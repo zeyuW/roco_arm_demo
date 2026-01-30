@@ -12,25 +12,28 @@
 #include <rcutils/logging.h>
 #include "roco_arm_driver/driver_config.hpp"
 
-// ==========================================
-// [核心设置] 模拟模式开关
-// true  = 开启模拟 (无硬件开发模式)
-// false = 关闭模拟 (上机真实模式)
-// ==========================================
-#define USE_SIMULATION false 
-// ==========================================
-
 namespace roco_arm_driver {
 
 class ArmDriverNode : public rclcpp::Node {
 public:
     ArmDriverNode() : Node("arm_driver_node") {
+        // 新增功能（例如新增一个“移动到指定位置”的服务/话题）时通常需要改动：
+        // - arm_msgs：新增/扩展 srv 或 msg，并更新 arm_msgs 的构建文件生成接口
+        // - DriverConfig：新增 xxx_service/xxx_topic/xxx_param 字段，并在 YAML 中配置，必要时用 topic_prefix 统一前缀
+        // - 本文件：新增 create_service/create_publisher/create_subscription 及对应回调，并用 DriverConfig::join_name 拼接最终名称
+        //
+        // 通常不需要改动：
+        // - main() 初始化与 spin
+        // - 基础连接/析构框架（除非新增功能需要新的硬件资源生命周期管理）
+
         // 加载配置
         config_.load_from_node(this);
 
         connect_robot();
 
+        // 创建服务，映射服务回调函数
         set_enable_srv_ = this->create_service<arm_msgs::srv::SetEnable>(
+            // 话题拼接 ：前缀+服务名
             DriverConfig::join_name(config_.topic_prefix, config_.set_enable_service),
             std::bind(&ArmDriverNode::handle_set_enable, this, std::placeholders::_1, std::placeholders::_2)
         );
@@ -50,7 +53,7 @@ public:
         );
 
         if (config_.use_simulation) {
-            RCLCPP_WARN(get_logger(), "⚠️  警告：当前运行在 [模拟模式]，不会连接真实硬件！");
+            RCLCPP_WARN(get_logger(), "警告：当前运行在 [模拟模式]，不会连接真实硬件！");
         }
         RCLCPP_INFO(get_logger(), ">>> 驱动就绪");
     }
@@ -69,16 +72,16 @@ private:
 
     void connect_robot() {
         if (config_.use_simulation) {
-            RCLCPP_INFO(get_logger(), "✅ [模拟] 假装连接 SDK 成功");
+            RCLCPP_INFO(get_logger(), "[模拟] 假装连接 SDK 成功");
             return;
         }
 
         RCLCPP_INFO(get_logger(), "正在连接机械臂 IP: %s ...", config_.controller_host.c_str());
         int ret = HRIF_Connect(config_.box_id, config_.controller_host.c_str(), static_cast<unsigned short>(config_.controller_port));
         if (ret == 0) {
-            RCLCPP_INFO(get_logger(), "✅ SDK 连接成功 (Port: %d)", config_.controller_port);
+            RCLCPP_INFO(get_logger(), "SDK 连接成功 (Port: %d)", config_.controller_port);
         } else {
-            RCLCPP_ERROR(get_logger(), "❌ SDK 连接失败 (Port: %d): %s", config_.controller_port, get_sdk_error(ret).c_str());
+            RCLCPP_ERROR(get_logger(), "SDK 连接失败 (Port: %d): %s", config_.controller_port, get_sdk_error(ret).c_str());
         }
     }
 

@@ -9,6 +9,11 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <!-- 新增功能模块（引入新的 msg/srv、传感器消息、算法库等）时通常需要改动：
+       - 在这里新增 <depend>xxx</depend>（或 build_depend/exec_depend，按实际需要）
+
+       通常不需要改动：
+       - 包名、build_type、已有依赖（除非你重构拆包/合包） -->
   <depend>rclcpp</depend>
   <depend>arm_msgs</depend>
   <depend>std_msgs</depend>

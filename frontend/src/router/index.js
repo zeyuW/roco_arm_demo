@@ -1,11 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import ArmControl from '../views/ArmControl.vue'
+import ArmControlPage from '../pages/ArmControlPage.vue'
 
 const routes = [
   {
     path: '/',
     name: 'Home',
-    component: ArmControl
+    component: ArmControlPage
   }
 ]
 

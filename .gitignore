@@ -4,6 +4,7 @@
 *.log
 *.tmp
 *.swp
+*.sw?
 *.bak
 .DS_Store
 Thumbs.db
@@ -23,7 +24,8 @@ dist/
 build/
 .venv/
 venv/
-.env
+.env*
+!.env.example
 
 ############################
 # ROS2 / colcon
@@ -34,23 +36,7 @@ log/
 .colcon*
 .COLCON_IGNORE
 
-############################
-# Node / Frontend (Vue + Vite)
-############################
-frontend/node_modules/
-frontend/dist/
-frontend/.vite/
-frontend/.cache/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-############################
-# Frontend 构建临时文件
-############################
 *.tsbuildinfo
-frontend/dist/
 
 ############################
 # 编辑器 / IDE
@@ -77,17 +63,10 @@ Testing/
 # build/**/CTestTestfile.cmake
 # build/**/Makefile
 
+# 
 build/
 log/
-############################
-# 你这个项目中特有的
-############################
-backend/**/__pycache__/
-backend/**/.pytest_cache/
-frontend/node_modules/
-Miniconda3-latest-Linux-x86_64.sh
-z_ref-HansRobot/
+
 
 prompt/
-.trae/documents/实现机械臂关节状态100ms实时刷新.md
-frontend/package-lock.json
+.trae/

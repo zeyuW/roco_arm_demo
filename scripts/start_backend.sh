@@ -38,6 +38,5 @@ export PYTHONPATH=$PYTHONPATH:$BACKEND_DIR
 
 # Run python script
 # Force using system python3 for ROS2 compatibility
-CORE_PARAMS_FILE="$BACKEND_DIR/config/core_params.yaml"
 BACKEND_PARAMS_FILE="$BACKEND_DIR/config/backend_params.yaml"
-exec /usr/bin/python3 main.py --ros-args --params-file "$CORE_PARAMS_FILE" --params-file "$BACKEND_PARAMS_FILE"
+exec /usr/bin/python3 main.py --ros-args --params-file "$BACKEND_PARAMS_FILE"

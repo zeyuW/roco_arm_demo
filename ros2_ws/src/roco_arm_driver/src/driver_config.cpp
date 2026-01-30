@@ -5,6 +5,13 @@ namespace roco_arm_driver {
 
 void DriverConfig::load_from_node(rclcpp::Node* node) {
     // Declare parameters with default values
+    // 新增参数时通常需要改动：
+    // - 在这里 declare_parameter("xxx", 默认值)
+    // - 在下方 Get parameters 里 get_parameter("xxx") 并赋值到 DriverConfig 成员
+    // - 在 roco_arm_driver/config/*.yaml 的 ros__parameters 增加同名键以覆盖默认值
+    //
+    // 通常不需要改动：
+    // - 这些“默认值”本身（生产/仿真建议通过不同 YAML 覆盖，而不是改代码）
     node->declare_parameter<std::string>("log_level", "INFO");
     node->declare_parameter<std::string>("topic_prefix", "/roco_arm");
     node->declare_parameter<std::string>("arm_controller_host", "192.168.0.10");

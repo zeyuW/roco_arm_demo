@@ -12,6 +12,10 @@ echo "========================================="
 # --- 1. Activate Environment ---
 if [ -f "/opt/ros/humble/setup.bash" ]; then
     source /opt/ros/humble/setup.bash
+    echo "[OK] System ROS2 Humble activated"
+else
+    echo "[ERROR] ROS2 environment not found. Please check if ROS2 Humble is installed."
+    exit 1
 fi
 
 if [ -f "$ROS_WS_DIR/install/setup.bash" ]; then
